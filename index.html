@@ -2316,12 +2316,52 @@ button.innerHTML = '🔔<span id="fmNotificationBadge" style="display:none">0</s
     fmIncoming.style.display = 'block';
   }
 
-  async function fmAcceptIncoming() {
-    if (!fmIncomingCall || fmCallBusy) return;
+async function fmAcceptIncoming() {
+  if (!fmIncomingCall || fmCallBusy) return;
 
-    try {
-try {
-  clearTimeout(window.fmMissedCallTimer);
+  try {
+    clearTimeout(window.fmMissedCallTimer);
+
+    fmCallBusy = true;
+    fmCallRole = 'receiver';
+    fmCallId = fmIncomingCall.id;
+    fmCallType = fmIncomingCall.call_type;
+
+    fmIncoming.style.display = 'none';
+    fmShowCall(fmCallType);
+    fmStatus.textContent = 'Answering call...';
+
+    await fmStartMedia(fmCallType);
+    fmCreatePeer();
+
+    await fmPeer.setRemoteDescription(
+      new RTCSessionDescription(fmIncomingCall.offer)
+    );
+
+    const answer = await fmPeer.createAnswer();
+    await fmPeer.setLocalDescription(answer);
+
+    const { error } = await client
+      .from('call_sessions')
+      .update({
+        answer: fmPeer.localDescription.toJSON(),
+        status: 'accepted'
+      })
+      .eq('id', fmCallId);
+
+    if (error) throw error;
+
+    fmStartCandidateUpdates();
+    fmStartSessionUpdates();
+
+    fmStatus.textContent = 'Call connected';
+
+  } catch (error) {
+    console.error(error);
+    alert('Could not answer call: ' + error.message);
+    await fmFinishCall(true);
+  }
+}  clearTimeout(window.fmMissedCallTimer);
   fmCallBusy = true;e      fmCallRole = 'receiver';
       fmCallId = fmIncomingCall.id;
       fmCallType = fmIncomingCall.call_type;
